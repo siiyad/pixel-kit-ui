@@ -1,0 +1,21 @@
+name: Refresh GitHub Profile Preview
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  ping-profile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for Vercel/Cloudflare deploy
+        run: sleep 90
+
+      - name: Trigger siiyad profile screenshot capture
+        run: |
+          curl -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${{ secrets.PROFILE_DISPATCH_TOKEN }}" \
+            https://api.github.com/repos/siiyad/siiyad/dispatches \
+            -d '{"event_type":"refresh-previews"}'
+          
