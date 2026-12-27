@@ -26,6 +26,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@registry/*": [
+        "./src/registry/*"
       ]
     }
   },
@@ -37,6 +40,9 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "out",
+    "functions",
+    "src/registry"
   ]
 }

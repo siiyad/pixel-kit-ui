@@ -10,3 +10,11 @@ out/
 .wrangler/
 .env*
 
+# Synced & generated factory registry artifacts (rebuilt on prebuild)
+src/registry/
+src/generated/
+public/r/
+public/downloads/
+public/factory-previews/
+public/llms.txt
+public/search-index.json

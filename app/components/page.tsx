@@ -1,10 +1,16 @@
 import Browse from '@/components/Browse';
+import Footer from '@/components/Footer';
 
 export const metadata = {
-  title: 'Browse components',
-  description: 'All 221 free Pixel Kit components: text animations, animations, components, micro interactions and backgrounds.',
+  title: 'Components',
+  description: 'Browse verified animated React components synced from pixel-kit-factory.',
 };
 
 export default function ComponentsPage() {
-  return <Browse />;
+  return (
+    <>
+      <Browse />
+      <Footer />
+    </>
+  );
 }

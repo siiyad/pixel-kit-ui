@@ -1,16 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Input, InputClear, InputGroup } from '@ui-sdk/react/input';
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
-import { COMPONENTS, CATEGORIES, TOTAL, type CategorySlug } from '@/app/lib/catalog';
-import RbThumb from './RbThumb';
-import ART from './art';
+import { CATEGORIES, FACTORY_COMPONENTS } from '@/src/generated/catalog';
 
 const CATS = [{ slug: 'all', label: 'All' }, ...CATEGORIES];
 const SORTS = [
@@ -22,10 +20,7 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
   const [cat, setCat] = useState(initialCategory);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('default');
-  // the grid re-renders 221 cards; keep the input itself responsive while it does
-  const deferred = useDeferredValue(query);
 
-  // "/" jumps to search, unless it is being typed somewhere
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -41,25 +36,32 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
   }, []);
 
   const counts = useMemo<Record<string, number>>(() => {
-    const out: Record<string, number> = { all: COMPONENTS.length };
-    CATEGORIES.forEach(({ slug }) => {
-      out[slug] = COMPONENTS.filter((c) => c.category === slug).length;
-    });
+    const out: Record<string, number> = { all: FACTORY_COMPONENTS.length };
+    for (const c of CATEGORIES) {
+      out[c.slug] = FACTORY_COMPONENTS.filter((item) => item.category === c.slug).length;
+    }
     return out;
   }, []);
 
   const visible = useMemo(() => {
-    const q = deferred.trim().toLowerCase();
-    const list = COMPONENTS.filter(
-      (c) => (cat === 'all' || c.category === cat) && (!q || c.name.toLowerCase().includes(q)),
-    );
-    return sort === 'az' ? list.sort((a, b) => a.name.localeCompare(b.name)) : list;
-  }, [cat, deferred, sort]);
+    const q = query.trim().toLowerCase();
+    const list = FACTORY_COMPONENTS.filter((c) => {
+      const matchCat = cat === 'all' || c.category === cat;
+      const matchQuery =
+        !q ||
+        c.displayName.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        c.tags.some((t) => t.toLowerCase().includes(q));
+      return matchCat && matchQuery;
+    });
+    return sort === 'az' ? [...list].sort((a, b) => a.displayName.localeCompare(b.displayName)) : list;
+  }, [cat, query, sort]);
 
   const catLabel = CATS.find((c) => c.slug === cat)?.label ?? 'All';
   const catBlurb = CATEGORIES.find((c) => c.slug === cat)?.blurb;
-  const q = deferred.trim();
-  const filtered = cat !== 'all' || !!q;
+  const q = query.trim();
+  const filtered = cat !== 'all' || Boolean(q);
+  const total = FACTORY_COMPONENTS.length;
   const reset = () => {
     setQuery('');
     setCat('all');
@@ -70,25 +72,24 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
       <div className="container">
         <header className="browse-head">
           <div className="browse-head-main">
-            <p className="eyebrow">Free library</p>
             <h1>{cat === 'all' ? 'Components' : catLabel}</h1>
             <p className="section-sub">
               {catBlurb ??
-                'Copy-paste React components, backgrounds and micro interactions. Every plate below runs live — open one to tune it, then take the source.'}
+                'Verified animated React components synced from pixel-kit-factory. Open any specimen to tune live props and copy TS/JS + Tailwind/CSS source.'}
             </p>
           </div>
           <dl className="browse-facts">
             <div>
               <dt>Components</dt>
-              <dd>{TOTAL}</dd>
+              <dd>{total}</dd>
             </div>
             <div>
               <dt>Categories</dt>
               <dd>{CATEGORIES.length}</dd>
             </div>
             <div>
-              <dt>License</dt>
-              <dd>MIT</dd>
+              <dt>Variants</dt>
+              <dd>4 each</dd>
             </div>
           </dl>
         </header>
@@ -109,7 +110,9 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
           </SegmentedControl>
 
           <span className="browse-count" aria-live="polite">
-            {filtered ? `${visible.length} of ${TOTAL}` : `${TOTAL} components`}
+            {filtered
+              ? `${visible.length} of ${total}`
+              : `${total} ${total === 1 ? 'component' : 'components'}`}
           </span>
           <span className="browse-active">
             {cat === 'all' ? 'All categories' : catLabel}
@@ -168,51 +171,66 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
           </SegmentedControl>
         </div>
 
-        <div className="c-grid">
-          {visible.map((c, i) => (
-            <article
-              className="c-card"
-              key={`${c.category}/${c.slug}`}
-              style={{ '--h': (i * 37) % 360 } as CSSProperties}
-            >
-              <RbThumb slug={c.slug} art={ART[c.category as CategorySlug]} />
-              <Link
-                className="c-hit"
-                href={`/${c.category}/${c.slug}`}
-                aria-label={`${c.name} — ${c.categoryLabel}`}
-              />
-              <div className="c-foot" aria-hidden="true">
-                <b>{c.name}</b>
-                <span className="c-cat">{c.categoryLabel}</span>
-                <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M4 12L12 4M6 4h6v6" />
-                </svg>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <footer className="browse-foot">
-          <span>{TOTAL} components · free &amp; MIT</span>
-          <a href="https://github.com/BeyteFlow/Pixel-Kit" target="_blank" rel="noreferrer">
-            Source on GitHub ↗
-          </a>
-        </footer>
-
-        {visible.length === 0 && (
+        {visible.length > 0 ? (
+          <div className="c-grid">
+            {visible.map((c) => {
+              const shot = c.previews[0];
+              return (
+                <article className="c-card" key={`${c.category}/${c.slug}`}>
+                  <div className="c-tile">
+                    {shot ? (
+                      <img
+                        src={shot}
+                        alt={`${c.displayName} verified preview`}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="font-mono text-xs text-[#a6a198]">{c.displayName}</span>
+                    )}
+                  </div>
+                  <Link
+                    className="c-hit"
+                    href={c.href}
+                    aria-label={`${c.displayName} — ${c.categoryLabel}`}
+                  />
+                  <div className="c-foot" aria-hidden="true">
+                    <b>{c.displayName}</b>
+                    <span className="c-cat">{c.categoryLabel}</span>
+                    <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4 12L12 4M6 4h6v6" />
+                    </svg>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
           <div className="browse-empty">
             <p className="empty-title">
-              Nothing matches {q ? `“${q}”` : 'that filter'}
-              {cat === 'all' ? ' in the library' : ` in ${catLabel}`}.
+              {total === 0
+                ? 'No verified components have been published yet.'
+                : q
+                  ? `Nothing matches “${q}”${cat === 'all' ? '' : ` in ${catLabel}`}.`
+                  : `No verified components in ${catLabel} yet.`}
             </p>
             <p className="empty-sub">
-              Try a shorter word, or go back to the whole library.
+              {total === 0
+                ? 'Approve a component Draft PR from pixel-kit-factory to populate this catalog.'
+                : 'Try another filter or return to all categories.'}
             </p>
-            <button type="button" onClick={reset}>
-              Clear filters
-            </button>
+            {filtered && (
+              <button type="button" onClick={reset}>
+                Clear filters
+              </button>
+            )}
           </div>
         )}
+
+        <footer className="browse-foot">
+          <span>{total} verified components</span>
+          <a href="/r/registry.json">Registry JSON ↗</a>
+        </footer>
       </div>
     </main>
   );
