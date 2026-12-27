@@ -286,15 +286,15 @@ export default function SuperAdminDrawer() {
         aria-hidden="true"
       />
 
-      <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[#f6f3ec]/15 bg-[#0e0d0c]/95 text-[#f6f3ec] shadow-2xl backdrop-blur-xl">
-        <header className="flex items-center justify-between gap-3 border-b border-[#f6f3ec]/12 px-5 py-4">
+      <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-white/12 bg-[#060913]/88 text-[#F4F6FB] shadow-2xl backdrop-blur-2xl">
+        <header className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#f6f3ec]/18 bg-[#f6f3ec]/5 text-[#ff6a42]">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/12 bg-[#0E1320]/80 text-[#3B82F6]">
               {authState === 'authenticated' ? <ShieldCheck className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight">Admin Console</p>
-              <p className="font-mono text-[10px] text-[#a6a198]">Ctrl + Shift + A</p>
+              <p className="font-mono text-[10px] text-[#9BA6BC]">Ctrl + Shift + A</p>
             </div>
           </div>
 
@@ -305,7 +305,7 @@ export default function SuperAdminDrawer() {
                   type="button"
                   onClick={() => void loadQueue()}
                   disabled={queueLoading}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded border border-[#f6f3ec]/15 text-[#a6a198] transition-colors hover:border-[#f6f3ec]/35 hover:text-[#f6f3ec] disabled:opacity-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 text-[#9BA6BC] transition-colors hover:border-white/25 hover:text-[#F4F6FB] disabled:opacity-50"
                   aria-label="Refresh queue"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${queueLoading ? 'animate-spin' : ''}`} />
@@ -313,7 +313,7 @@ export default function SuperAdminDrawer() {
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded border border-[#f6f3ec]/15 px-2.5 font-mono text-[11px] text-[#a6a198] transition-colors hover:border-[#f6f3ec]/35 hover:text-[#f6f3ec]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/12 px-3 font-mono text-[11px] text-[#9BA6BC] transition-colors hover:border-white/25 hover:text-[#F4F6FB]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Lock
@@ -323,7 +323,7 @@ export default function SuperAdminDrawer() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-[#f6f3ec]/15 text-[#a6a198] transition-colors hover:border-[#f6f3ec]/35 hover:text-[#f6f3ec]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 text-[#9BA6BC] transition-colors hover:border-white/25 hover:text-[#F4F6FB]"
               aria-label="Close drawer"
             >
               <X className="h-4 w-4" />
@@ -333,7 +333,7 @@ export default function SuperAdminDrawer() {
 
         <div className="flex-1 overflow-y-auto px-5 py-5">
           {authState === 'unknown' ? (
-            <div className="flex h-48 items-center justify-center gap-2 font-mono text-xs text-[#a6a198]">
+            <div className="flex h-48 items-center justify-center gap-2 font-mono text-xs text-[#9BA6BC]">
               <Loader2 className="h-4 w-4 animate-spin" />
               Checking session…
             </div>
@@ -341,12 +341,12 @@ export default function SuperAdminDrawer() {
             <form onSubmit={(e) => void handleLogin(e)} className="mx-auto mt-16 max-w-sm space-y-4">
               <div className="space-y-1">
                 <h2 className="text-lg font-semibold tracking-tight">Unlock review queue</h2>
-                <p className="text-xs leading-relaxed text-[#a6a198]">
+                <p className="text-xs leading-relaxed text-[#9BA6BC]">
                   Enter the admin passphrase to inspect pending factory pull requests.
                 </p>
               </div>
               <div className="space-y-2">
-                <label htmlFor="pk-admin-passcode" className="block font-mono text-[11px] text-[#a6a198]">
+                <label htmlFor="pk-admin-passcode" className="block font-mono text-[11px] text-[#9BA6BC]">
                   Passphrase
                 </label>
                 <input
@@ -357,18 +357,18 @@ export default function SuperAdminDrawer() {
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-[#f6f3ec]/20 bg-[#171614] px-3 py-2.5 font-mono text-sm text-[#f6f3ec] placeholder:text-[#7b766d] focus:border-[#ff4d1f] focus:outline-none"
+                  className="w-full rounded-xl border border-white/15 bg-[#0E1320]/80 px-3 py-2.5 font-mono text-sm text-[#F4F6FB] placeholder:text-[#647087] focus:border-[#3B82F6] focus:outline-none"
                 />
               </div>
               {authError && (
-                <p role="alert" className="rounded border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                <p role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-200">
                   {authError}
                 </p>
               )}
               <button
                 type="submit"
                 disabled={authBusy || !passcode.trim()}
-                className="inline-flex w-full items-center justify-center gap-2 rounded bg-[#f6f3ec] px-4 py-2.5 text-sm font-semibold text-[#121110] transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {authBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
                 {authBusy ? 'Verifying…' : 'Unlock'}
@@ -379,7 +379,7 @@ export default function SuperAdminDrawer() {
               {notice && (
                 <div
                   role="status"
-                  className={`rounded border px-3 py-2.5 text-xs ${
+                  className={`rounded-xl border px-3 py-2.5 text-xs ${
                     notice.kind === 'ok'
                       ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
                       : 'border-red-500/35 bg-red-500/10 text-red-200'
@@ -390,25 +390,25 @@ export default function SuperAdminDrawer() {
               )}
 
               {queueError && (
-                <div role="alert" className="rounded border border-red-500/35 bg-red-500/10 px-3 py-2.5 text-xs text-red-200">
+                <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2.5 text-xs text-red-200">
                   {queueError}
                 </div>
               )}
 
-              <div className="flex items-center justify-between font-mono text-[11px] text-[#a6a198]">
+              <div className="flex items-center justify-between font-mono text-[11px] text-[#9BA6BC]">
                 <span>{queue.length} pending PR{queue.length === 1 ? '' : 's'}</span>
                 {checkedAt && <span>Updated {new Date(checkedAt).toLocaleTimeString()}</span>}
               </div>
 
               {queueLoading && queue.length === 0 ? (
-                <div className="flex h-40 items-center justify-center gap-2 font-mono text-xs text-[#a6a198]">
+                <div className="flex h-40 items-center justify-center gap-2 font-mono text-xs text-[#9BA6BC]">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Loading Draft PRs…
                 </div>
               ) : queue.length === 0 ? (
-                <div className="rounded border border-dashed border-[#f6f3ec]/20 bg-[#151412]/70 px-5 py-10 text-center">
-                  <p className="text-sm font-medium text-[#f6f3ec]">Queue is clear</p>
-                  <p className="mt-1 text-xs text-[#a6a198]">
+                <div className="rounded-2xl border border-dashed border-white/15 bg-[#0E1320]/50 px-5 py-10 text-center">
+                  <p className="text-sm font-medium text-[#F4F6FB]">Queue is clear</p>
+                  <p className="mt-1 text-xs text-[#9BA6BC]">
                     No open bot pull requests are waiting for review.
                   </p>
                 </div>
@@ -421,27 +421,27 @@ export default function SuperAdminDrawer() {
                     return (
                       <article
                         key={item.pullNumber}
-                        className="space-y-3 rounded border border-[#f6f3ec]/14 bg-[#161513]/90 p-4"
+                        className="space-y-3 rounded-2xl border border-white/12 bg-[#0E1320]/70 p-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded border border-[#f6f3ec]/15 bg-[#f6f3ec]/5 px-1.5 py-0.5 font-mono text-[10px] text-[#a6a198]">
+                              <span className="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-[#9BA6BC]">
                                 {item.type}/{item.category}
                               </span>
-                              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
                                 {item.license} · {item.origin}
                               </span>
                               {item.draft && (
-                                <span className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+                                <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 font-mono text-[10px] text-sky-200">
                                   Draft
                                 </span>
                               )}
                             </div>
-                            <h3 className="mt-2 truncate text-sm font-semibold text-[#f6f3ec]">
+                            <h3 className="mt-2 truncate text-sm font-semibold text-[#F4F6FB]">
                               {item.displayName}
                             </h3>
-                            <p className="mt-0.5 truncate font-mono text-[10px] text-[#7b766d]">
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-[#647087]">
                               {item.branch}
                               {item.bundleKB !== null ? ` · ${item.bundleKB.toFixed(1)} KB` : ''}
                             </p>
@@ -451,7 +451,7 @@ export default function SuperAdminDrawer() {
                             href={item.htmlUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex shrink-0 items-center gap-1 rounded border border-[#f6f3ec]/15 px-2 py-1 font-mono text-[11px] text-[#a6a198] transition-colors hover:border-[#f6f3ec]/35 hover:text-[#f6f3ec]"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/12 px-2.5 py-1 font-mono text-[11px] text-[#9BA6BC] transition-colors hover:border-white/25 hover:text-[#F4F6FB]"
                           >
                             #{item.pullNumber}
                             <ExternalLink className="h-3 w-3" />
@@ -459,27 +459,27 @@ export default function SuperAdminDrawer() {
                         </div>
 
                         {v && (
-                          <div className="grid grid-cols-3 gap-2 border-y border-[#f6f3ec]/10 py-2.5 font-mono text-[10px]">
+                          <div className="grid grid-cols-3 gap-2 border-y border-white/10 py-2.5 font-mono text-[10px]">
                             <div>
-                              <span className="block text-[#7b766d]">Step 1 Static</span>
+                              <span className="block text-[#647087]">Step 1 Static</span>
                               <span className={v.step1StaticPass ? 'text-emerald-300' : 'text-red-300'}>
                                 {v.step1StaticPass ? 'PASS' : 'FAIL'}
                               </span>
                             </div>
                             <div>
-                              <span className="block text-[#7b766d]">Step 2 Runtime</span>
+                              <span className="block text-[#647087]">Step 2 Runtime</span>
                               <span className={v.step2PlaywrightPass ? 'text-emerald-300' : 'text-red-300'}>
                                 {v.step2PlaywrightPass ? 'PASS' : 'FAIL'}
                               </span>
                               {diff?.t100ToT900DiffPercent !== undefined && (
-                                <span className="block text-[#a6a198]">
+                                <span className="block text-[#9BA6BC]">
                                   Δ {diff.t100ToT900DiffPercent}%
                                 </span>
                               )}
                             </div>
                             <div>
-                              <span className="block text-[#7b766d]">Step 3 Vision</span>
-                              <span className="text-[#f6f3ec]">
+                              <span className="block text-[#647087]">Step 3 Vision</span>
+                              <span className="text-[#F4F6FB]">
                                 {typeof v.step3VisionScore === 'number' ? `${v.step3VisionScore}/10` : 'N/A'}
                               </span>
                             </div>
@@ -487,7 +487,7 @@ export default function SuperAdminDrawer() {
                         )}
 
                         {diff && (
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-[#a6a198]">
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-[#9BA6BC]">
                             {diff.variancePercent !== undefined && <span>Variance {diff.variancePercent}%</span>}
                             {diff.t900ToHoverDiffPercent !== undefined && <span>Hover Δ {diff.t900ToHoverDiffPercent}%</span>}
                             {diff.desktopOverflowPx !== undefined && <span>Desktop ovf {diff.desktopOverflowPx}px</span>}
@@ -497,7 +497,7 @@ export default function SuperAdminDrawer() {
                         )}
 
                         {item.dependencies.length > 0 && (
-                          <p className="font-mono text-[10px] text-[#a6a198]">
+                          <p className="font-mono text-[10px] text-[#9BA6BC]">
                             Deps: {item.dependencies.join(', ')}
                           </p>
                         )}
@@ -507,7 +507,7 @@ export default function SuperAdminDrawer() {
                             href={item.sourceUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-mono text-[10px] text-[#ff6a42] hover:underline"
+                            className="inline-flex items-center gap-1 font-mono text-[10px] text-[#3B82F6] hover:underline"
                           >
                             Source reference <ExternalLink className="h-2.5 w-2.5" />
                           </a>
@@ -520,7 +520,7 @@ export default function SuperAdminDrawer() {
                                 key={url}
                                 type="button"
                                 onClick={() => setLightboxUrl(url)}
-                                className="group relative aspect-video overflow-hidden rounded border border-[#f6f3ec]/14 bg-[#0b0a09] focus-visible:outline-2 focus-visible:outline-[#ff4d1f]"
+                                className="group relative aspect-video overflow-hidden rounded-xl border border-white/12 bg-[#060913] focus-visible:outline-2 focus-visible:outline-[#3B82F6]"
                               >
                                 <img
                                   src={url}
@@ -542,14 +542,14 @@ export default function SuperAdminDrawer() {
                             }
                             placeholder="Optional rejection reason…"
                             aria-label={`Rejection reason for PR #${item.pullNumber}`}
-                            className="w-full rounded border border-[#f6f3ec]/14 bg-[#0e0d0c] px-2.5 py-1.5 font-mono text-[11px] text-[#f6f3ec] placeholder:text-[#7b766d] focus:border-[#ff4d1f] focus:outline-none"
+                            className="w-full rounded-xl border border-white/12 bg-[#060913]/80 px-3 py-1.5 font-mono text-[11px] text-[#F4F6FB] placeholder:text-[#647087] focus:border-[#3B82F6] focus:outline-none"
                           />
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               disabled={Boolean(busy)}
                               onClick={() => void handleApprove(item)}
-                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded bg-[#f6f3ec] px-3 py-2 text-xs font-semibold text-[#121110] transition-colors hover:bg-[#ff4d1f] hover:text-[#121110] disabled:opacity-50"
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#3B82F6] px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                             >
                               {busy === 'approve' ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -562,7 +562,7 @@ export default function SuperAdminDrawer() {
                               type="button"
                               disabled={Boolean(busy)}
                               onClick={() => void handleReject(item)}
-                              className="inline-flex items-center justify-center gap-1.5 rounded border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-200 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-200 transition-colors hover:bg-red-500/20 disabled:opacity-50"
                             >
                               {busy === 'reject' ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

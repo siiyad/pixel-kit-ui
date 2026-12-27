@@ -1,5 +1,4 @@
-import Browse from '@/components/Browse';
-import Footer from '@/components/Footer';
+import LibraryView from '@/components/LibraryView';
 
 export const metadata = {
   title: 'Components',
@@ -7,10 +6,5 @@ export const metadata = {
 };
 
 export default function ComponentsPage() {
-  return (
-    <>
-      <Browse />
-      <Footer />
-    </>
-  );
+  return <LibraryView initialFilter="all" />;
 }

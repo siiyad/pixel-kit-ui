@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ZipArchive } from 'archiver';
 
 const ROOT = process.cwd();
 const REGISTRY_DIR = path.join(ROOT, 'src', 'registry');
@@ -62,167 +61,11 @@ function toPreviewUrl(relPath) {
   return `/factory-previews/${relPath.replace(/^registry\/previews\//, '').replace(/\\/g, '/')}`;
 }
 
-function buildStarterPackageJson(slug, dependencies) {
-  const deps = {
-    react: '^19.0.0',
-    'react-dom': '^19.0.0',
-    motion: '^12.0.0',
-    'lucide-react': '^0.475.0',
-  };
-  for (const dep of dependencies || []) {
-    if (!dep || deps[dep]) continue;
-    deps[dep] = dep === 'ogl' ? '^1.0.11' : 'latest';
-  }
-  return (
-    JSON.stringify(
-      {
-        name: `pixel-kit-template-${slug}`,
-        private: true,
-        version: '1.0.0',
-        type: 'module',
-        scripts: {
-          dev: 'vite',
-          build: 'vite build',
-          preview: 'vite preview',
-          typecheck: 'tsc --noEmit',
-        },
-        dependencies: deps,
-        devDependencies: {
-          '@tailwindcss/vite': '^4.1.0',
-          '@types/react': '^19.0.0',
-          '@types/react-dom': '^19.0.0',
-          '@vitejs/plugin-react': '^4.3.0',
-          tailwindcss: '^4.1.0',
-          typescript: '^5.8.0',
-          vite: '^6.2.0',
-        },
-      },
-      null,
-      2,
-    ) + '\n'
-  );
-}
-
-function rewriteRegistryImportsForStandalone(code) {
-  return code.replace(
-    /['"]@registry\/components\/([^/'"]+)\/([^/'"]+)\/TS-TW\/([^'"]+)['"]/g,
-    "'../components/$2/$3'",
-  );
-}
-
-function rewriteTemplatePageImportsForStandalone(code) {
-  return code.replace(
-    /['"]@registry\/components\/([^/'"]+)\/([^/'"]+)\/TS-TW\/([^'"]+)['"]/g,
-    "'./components/$2/$3'",
-  );
-}
-
-async function generateTemplateZip(tpl, componentsBySlug) {
-  const templateDir = path.join(REGISTRY_DIR, 'templates', tpl.slug);
-  const zipPath = path.join(PUBLIC_DOWNLOADS_DIR, `${tpl.slug}.zip`);
-
-  await new Promise((resolve, reject) => {
-    const output = fs.createWriteStream(zipPath);
-    const archive = new ZipArchive({ zlib: { level: 9 } });
-
-    output.on('close', () => resolve());
-    output.on('error', reject);
-    archive.on('warning', (err) => {
-      if (err.code === 'ENOENT') {
-        console.warn(`[build-registry] archiver warning (${tpl.slug}): ${err.message}`);
-      } else {
-        reject(err);
-      }
-    });
-    archive.on('error', reject);
-
-    archive.pipe(output);
-
-    archive.append(buildStarterPackageJson(tpl.slug, tpl.dependencies), { name: 'package.json' });
-    archive.append(
-      `import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nimport tailwindcss from '@tailwindcss/vite';\n\nexport default defineConfig({ plugins: [react(), tailwindcss()] });\n`,
-      { name: 'vite.config.ts' },
-    );
-    archive.append(
-      JSON.stringify(
-        {
-          compilerOptions: {
-            target: 'ES2022',
-            lib: ['ES2023', 'DOM', 'DOM.Iterable'],
-            module: 'ESNext',
-            moduleResolution: 'Bundler',
-            jsx: 'react-jsx',
-            strict: true,
-            noEmit: true,
-            skipLibCheck: true,
-          },
-          include: ['src'],
-        },
-        null,
-        2,
-      ) + '\n',
-      { name: 'tsconfig.json' },
-    );
-    archive.append(
-      `<!doctype html>\n<html lang="en" class="dark">\n  <head>\n    <meta charset="UTF-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <title>${tpl.displayName}</title>\n  </head>\n  <body class="bg-[#060010] text-[#f4f2f8]">\n    <div id="root"></div>\n    <script type="module" src="/src/main.tsx"></script>\n  </body>\n</html>\n`,
-      { name: 'index.html' },
-    );
-    archive.append(
-      `@import "tailwindcss";\n\nhtml, body {\n  margin: 0;\n  padding: 0;\n  overflow-x: clip;\n  background: #060010;\n  color: #f4f2f8;\n}\n`,
-      { name: 'src/index.css' },
-    );
-    archive.append(
-      `import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { MotionConfig } from 'motion/react';\nimport './index.css';\nimport TemplatePage from './TemplatePage';\n\ncreateRoot(document.getElementById('root')!).render(\n  <StrictMode>\n    <MotionConfig reducedMotion="user">\n      <TemplatePage />\n    </MotionConfig>\n  </StrictMode>,\n);\n`,
-      { name: 'src/main.tsx' },
-    );
-    archive.append(
-      `# ${tpl.displayName}\n\nStandalone Vite + React 19 + TypeScript + Tailwind v4 starter generated from \`pixel-kit-factory\`.\n\n## Quick Start\n\n\`\`\`bash\nnpm install\nnpm run dev\n\`\`\`\n`,
-      { name: 'README.md' },
-    );
-
-    const pagePath = path.join(templateDir, 'TemplatePage.tsx');
-    if (fs.existsSync(pagePath)) {
-      archive.append(rewriteTemplatePageImportsForStandalone(fs.readFileSync(pagePath, 'utf8')), {
-        name: 'src/TemplatePage.tsx',
-      });
-    }
-
-    const sectionsDir = path.join(templateDir, 'sections');
-    if (fs.existsSync(sectionsDir)) {
-      for (const fileName of listFiles(sectionsDir)) {
-        if (!fileName.endsWith('.tsx') && !fileName.endsWith('.ts')) continue;
-        const raw = fs.readFileSync(path.join(sectionsDir, fileName), 'utf8');
-        archive.append(rewriteRegistryImportsForStandalone(raw), { name: `src/sections/${fileName}` });
-      }
-    }
-
-    for (const usedSlug of tpl.usedComponents || []) {
-      const comp = componentsBySlug.get(usedSlug);
-      if (!comp) continue;
-      const tsTwDir = path.join(REGISTRY_DIR, 'components', comp.factoryCategory, comp.folderName, 'TS-TW');
-      if (!fs.existsSync(tsTwDir)) continue;
-      for (const fileName of listFiles(tsTwDir)) {
-        archive.file(path.join(tsTwDir, fileName), {
-          name: `src/components/${comp.folderName}/${fileName}`,
-        });
-      }
-    }
-
-    const promptPath = path.join(templateDir, 'prompt.md');
-    if (fs.existsSync(promptPath)) {
-      archive.file(promptPath, { name: 'PROMPT.md' });
-    }
-
-    void archive.finalize();
-  });
-
-  return fs.statSync(zipPath).size;
-}
-
 async function main() {
   resetDir(GENERATED_DIR);
   resetDir(PUBLIC_R_DIR);
-  resetDir(PUBLIC_DOWNLOADS_DIR);
+  // Zero binary .zip storage on Cloudflare Pages — ZIP archives are assembled client-side via JSZip.
+  fs.rmSync(PUBLIC_DOWNLOADS_DIR, { recursive: true, force: true });
 
   const indexPath = path.join(REGISTRY_DIR, 'index.json');
   const index = readJsonIfExists(indexPath, { schemaVersion: 1, updatedAt: new Date().toISOString(), components: [], templates: [] });
@@ -330,6 +173,7 @@ async function main() {
   }
 
   const componentsBySlug = new Map(components.map((c) => [c.slug, c]));
+  void componentsBySlug;
 
   const templates = [];
   for (const tpl of rawTemplates) {
@@ -340,18 +184,8 @@ async function main() {
     const previews = Array.isArray(tpl.previews) ? tpl.previews.map(toPreviewUrl).filter(Boolean) : [];
     const hasTemplatePage = fs.existsSync(path.join(tplDir, 'TemplatePage.tsx'));
 
-    let zipSizeBytes = 0;
-    if (hasTemplatePage) {
-      zipSizeBytes = await generateTemplateZip(
-        {
-          slug: tpl.slug,
-          displayName: tpl.displayName || meta.displayName || tpl.slug,
-          dependencies: Array.isArray(tpl.dependencies) ? tpl.dependencies : [],
-          usedComponents: Array.isArray(tpl.usedComponents) ? tpl.usedComponents : [],
-        },
-        componentsBySlug,
-      );
-    }
+    // ZIPs are built in-browser via JSZip from jsDelivr / raw.githubusercontent.com / static catalog.
+    const zipSizeBytes = 0;
 
     const sections = Array.isArray(xray?.sections)
       ? xray.sections.map((s) => ({
@@ -393,7 +227,7 @@ async function main() {
       hasTemplatePage,
       href: `/templates/${tpl.slug}`,
       previewHref: `/preview/templates/${tpl.slug}`,
-      downloadUrl: hasTemplatePage ? `/downloads/${tpl.slug}.zip` : null,
+      downloadUrl: null,
       zipSizeBytes,
     });
   }
@@ -696,7 +530,7 @@ ${tplEntries.join('\n')}
 
   console.log(
     `[build-registry] Built ${components.length} components (${registryItems.length} variant JSONs), ` +
-      `${templates.length} templates (${templates.filter((t) => t.downloadUrl).length} starter ZIPs), ` +
+      `${templates.length} templates (client-side JSZip enabled, 0 bytes in public/downloads), ` +
       `public/r/registry.json, public/llms.txt, public/search-index.json.`,
   );
 }

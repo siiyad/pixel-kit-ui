@@ -1,12 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import Footer from '@/components/Footer';
-import ART from '@/components/art';
+import { ArrowLeft } from 'lucide-react';
 import {
   CATEGORIES,
   getCategoryBySlug,
   getComponentsByCategory,
-  type CategorySlug,
 } from '@/src/generated/catalog';
 
 export const dynamicParams = false;
@@ -35,77 +33,77 @@ export default async function DocsCategoryPage({ params }: PageProps) {
   const items = getComponentsByCategory(category);
 
   return (
-    <>
-      <main className="browse">
-        <div className="container">
-          <div className="crumb">
-            <Link href="/docs">Docs</Link>
-            <span>/</span>
-            <span>{cat.label}</span>
-          </div>
+    <main className="mx-auto min-h-dvh w-full max-w-[1180px] px-4 pt-24 pb-24 sm:px-6 md:pt-28">
+      <Link
+        href="/docs"
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium transition-opacity hover:opacity-80"
+        style={{ color: 'var(--text-secondary)' }}
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to Docs
+      </Link>
 
-          <header className="browse-head">
-            <div className="browse-head-main">
-              <h1>{cat.label}</h1>
-              <p className="section-sub">{cat.blurb}</p>
-            </div>
-            <dl className="browse-facts">
-              <div>
-                <dt>Items</dt>
-                <dd>{items.length}</dd>
-              </div>
-              <div>
-                <dt>Variants</dt>
-                <dd>4 each</dd>
-              </div>
-            </dl>
-          </header>
+      <header className="mt-4 mb-8">
+        <h1
+          className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          {cat.label}
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm" style={{ color: 'var(--text-secondary)' }}>
+          {cat.blurb}
+        </p>
+      </header>
 
-          {items.length > 0 ? (
-            <div className="c-grid mt-8">
-              {items.map((c) => (
-                <article className="c-card" key={c.slug}>
-                  <div className="c-tile">
-                    {c.previews[0] ? (
-                      <img
-                        src={c.previews[0]}
-                        alt={`${c.displayName} verified preview`}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      ART[c.category as CategorySlug]
-                    )}
-                  </div>
-                  <Link className="c-hit" href={c.href} aria-label={c.displayName} />
-                  <div className="c-foot" aria-hidden="true">
-                    <b>{c.displayName}</b>
-                    <span className="c-cat">{c.license}</span>
-                    <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M4 12L12 4M6 4h6v6" />
-                    </svg>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="browse-empty">
-              <p className="empty-title">No components in {cat.label} yet.</p>
-              <p className="empty-sub">
-                Approved Draft PRs for {cat.factory} in pixel-kit-factory will automatically publish
-                here.
-              </p>
-              <Link
-                href="/components"
-                className="mt-2 inline-flex h-9 items-center rounded-full bg-[var(--white-btn)] px-4 text-xs font-medium text-[var(--white-btn-ink)]"
-              >
-                Browse all components
-              </Link>
-            </div>
-          )}
+      {items.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((c) => (
+            <Link key={c.slug} href={c.href} className="lg-card block">
+              <div className="aspect-[16/10] w-full overflow-hidden" style={{ background: 'var(--canvas)' }}>
+                {c.previews[0] && (
+                  <img
+                    src={c.previews[0]}
+                    alt={c.displayName}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                  />
+                )}
+              </div>
+              <div className="flex items-center justify-between px-5 py-4">
+                <div className="min-w-0">
+                  <h2 className="truncate text-[14.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    {c.displayName}
+                  </h2>
+                  <p className="mt-0.5 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                    {c.license}
+                  </p>
+                </div>
+                <span className="tnum font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {c.bundleKB.toFixed(1)} KB
+                </span>
+              </div>
+            </Link>
+          ))}
         </div>
-      </main>
-      <Footer />
-    </>
+      ) : (
+        <div
+          className="flex min-h-[260px] flex-col items-center justify-center rounded-[26px] px-6 text-center"
+          style={{
+            background: 'var(--glass-subtle)',
+            border: '1px solid var(--rim)',
+          }}
+        >
+          <p className="text-base font-medium" style={{ color: 'var(--text-primary)' }}>
+            No entries in {cat.label} yet
+          </p>
+          <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Verified releases in this category will appear here automatically.
+          </p>
+          <Link href="/library" className="lg-btn lg-btn-pill mt-5">
+            Browse Library
+          </Link>
+        </div>
+      )}
+    </main>
   );
 }
