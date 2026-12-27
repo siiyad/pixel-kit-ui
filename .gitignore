@@ -18,3 +18,5 @@ public/downloads/
 public/factory-previews/
 public/llms.txt
 public/search-index.json
+
+.tmp/
