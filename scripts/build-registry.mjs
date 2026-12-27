@@ -61,6 +61,182 @@ function toPreviewUrl(relPath) {
   return `/factory-previews/${relPath.replace(/^registry\/previews\//, '').replace(/\\/g, '/')}`;
 }
 
+function directoryBytes(dirPath, excludeZip = true) {
+  if (!fs.existsSync(dirPath)) return 0;
+  let total = 0;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      total += directoryBytes(full, excludeZip);
+    } else if (entry.isFile() && (!excludeZip || !entry.name.endsWith('.zip'))) {
+      total += fs.statSync(full).size;
+    }
+  }
+  return total;
+}
+
+function listLocalPreviews(slug) {
+  const dir = path.join(REGISTRY_DIR, 'previews', slug);
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((d) => {
+      if (!d.isFile()) return false;
+      const lower = d.name.toLowerCase();
+      return lower.endsWith('.webp') || lower.endsWith('.png');
+    })
+    .map((d) => d.name)
+    .sort()
+    .map((name) => `registry/previews/${slug}/${name}`);
+}
+
+function scanComponentsFromDisk(indexComponents) {
+  const byKey = new Map();
+  for (const item of indexComponents) {
+    if (item?.category && item?.folderName) {
+      byKey.set(`${item.category}/${item.folderName}`, item);
+    }
+  }
+
+  const componentsRoot = path.join(REGISTRY_DIR, 'components');
+  if (!fs.existsSync(componentsRoot)) return indexComponents;
+
+  const discovered = [];
+  const categoryDirs = fs
+    .readdirSync(componentsRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort((a, b) => a.localeCompare(b));
+
+  for (const factoryCategory of categoryDirs) {
+    const catDir = path.join(componentsRoot, factoryCategory);
+    const folders = fs
+      .readdirSync(catDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort((a, b) => a.localeCompare(b));
+
+    for (const folderName of folders) {
+      const compDir = path.join(catDir, folderName);
+      const metaPath = path.join(compDir, 'meta.json');
+      const demoPath = path.join(compDir, 'demo.tsx');
+      if (!fs.existsSync(metaPath) || !fs.existsSync(demoPath)) continue;
+
+      const meta = readJsonIfExists(metaPath, {}) || {};
+      const indexed = byKey.get(`${factoryCategory}/${folderName}`) || {};
+      const slug = String(meta.slug || indexed.slug || folderName);
+      const tsTwDir = path.join(compDir, 'TS-TW');
+      const primaryBytes = fs.existsSync(tsTwDir) ? directoryBytes(tsTwDir) : directoryBytes(compDir);
+      const bundleKB =
+        typeof meta.bundleKB === 'number' && meta.bundleKB > 0
+          ? Number(meta.bundleKB.toFixed(2))
+          : typeof indexed.bundleKB === 'number' && indexed.bundleKB > 0
+            ? Number(indexed.bundleKB.toFixed(2))
+            : Number((primaryBytes / 1024).toFixed(2));
+      const diskPreviews = listLocalPreviews(slug);
+
+      discovered.push({
+        ...indexed,
+        slug,
+        folderName,
+        displayName: String(meta.displayName || indexed.displayName || folderName),
+        category: factoryCategory,
+        description: String(meta.description || indexed.description || ''),
+        tags: Array.isArray(meta.tags) ? meta.tags : Array.isArray(indexed.tags) ? indexed.tags : [],
+        dependencies: Array.isArray(meta.dependencies)
+          ? meta.dependencies
+          : Array.isArray(indexed.dependencies)
+            ? indexed.dependencies
+            : [],
+        license: String(meta.license || indexed.license || 'MIT'),
+        attribution: meta.attribution ?? indexed.attribution ?? null,
+        sourceUrl: meta.sourceUrl ?? indexed.sourceUrl ?? null,
+        bundleKB,
+        propsSchema: Array.isArray(meta.propsSchema)
+          ? meta.propsSchema
+          : Array.isArray(indexed.propsSchema)
+            ? indexed.propsSchema
+            : [],
+        previews: diskPreviews.length > 0 ? diskPreviews : Array.isArray(indexed.previews) ? indexed.previews : [],
+      });
+    }
+  }
+
+  return discovered.sort((a, b) =>
+    a.category === b.category ? a.slug.localeCompare(b.slug) : a.category.localeCompare(b.category),
+  );
+}
+
+function scanTemplatesFromDisk(indexTemplates) {
+  const bySlug = new Map();
+  for (const tpl of indexTemplates) {
+    if (tpl?.slug) bySlug.set(tpl.slug, tpl);
+  }
+
+  const templatesRoot = path.join(REGISTRY_DIR, 'templates');
+  if (!fs.existsSync(templatesRoot)) return indexTemplates;
+
+  const discovered = [];
+  const folders = fs
+    .readdirSync(templatesRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort((a, b) => a.localeCompare(b));
+
+  for (const folderName of folders) {
+    const tplDir = path.join(templatesRoot, folderName);
+    const metaPath = path.join(tplDir, 'meta.json');
+    const pagePath = path.join(tplDir, 'TemplatePage.tsx');
+    if (!fs.existsSync(metaPath) || !fs.existsSync(pagePath)) continue;
+
+    const meta = readJsonIfExists(metaPath, {}) || {};
+    const slug = String(meta.slug || folderName);
+    const indexed = bySlug.get(slug) || bySlug.get(folderName) || {};
+    const sectionsDir = path.join(tplDir, 'sections');
+    const diskSections = fs.existsSync(sectionsDir)
+      ? fs
+          .readdirSync(sectionsDir, { withFileTypes: true })
+          .filter((d) => d.isFile() && d.name.endsWith('.tsx'))
+          .map((d) => d.name.replace(/\.tsx$/, ''))
+          .sort()
+      : [];
+    const bundleKB =
+      typeof meta.bundleKB === 'number' && meta.bundleKB > 0
+        ? Number(meta.bundleKB.toFixed(2))
+        : typeof indexed.bundleKB === 'number' && indexed.bundleKB > 0
+          ? Number(indexed.bundleKB.toFixed(2))
+          : Number((directoryBytes(tplDir, true) / 1024).toFixed(2));
+    const diskPreviews = listLocalPreviews(slug);
+
+    discovered.push({
+      ...indexed,
+      slug,
+      folderName,
+      displayName: String(meta.displayName || indexed.displayName || slug),
+      style: String(meta.style || indexed.style || ''),
+      description: String(meta.description || indexed.description || ''),
+      tags: Array.isArray(meta.tags) ? meta.tags : Array.isArray(indexed.tags) ? indexed.tags : [],
+      dependencies: Array.isArray(meta.dependencies)
+        ? meta.dependencies
+        : Array.isArray(indexed.dependencies)
+          ? indexed.dependencies
+          : [],
+      license: String(meta.license || indexed.license || 'MIT'),
+      sourceUrl: meta.sourceUrl ?? indexed.sourceUrl ?? null,
+      usedComponents: Array.isArray(meta.usedComponents)
+        ? meta.usedComponents
+        : Array.isArray(indexed.usedComponents)
+          ? indexed.usedComponents
+          : [],
+      sections: diskSections.length > 0 ? diskSections : Array.isArray(indexed.sections) ? indexed.sections : [],
+      bundleKB,
+      previews: diskPreviews.length > 0 ? diskPreviews : Array.isArray(indexed.previews) ? indexed.previews : [],
+    });
+  }
+
+  return discovered.sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
 async function main() {
   resetDir(GENERATED_DIR);
   resetDir(PUBLIC_R_DIR);
@@ -70,8 +246,12 @@ async function main() {
   const indexPath = path.join(REGISTRY_DIR, 'index.json');
   const index = readJsonIfExists(indexPath, { schemaVersion: 1, updatedAt: new Date().toISOString(), components: [], templates: [] });
 
-  const rawComponents = Array.isArray(index.components) ? index.components : [];
-  const rawTemplates = Array.isArray(index.templates) ? index.templates : [];
+  const indexedComponents = Array.isArray(index.components) ? index.components : [];
+  const indexedTemplates = Array.isArray(index.templates) ? index.templates : [];
+  // Scan registry directories directly so deploys triggered immediately on PR merge
+  // never race behind sync-index.yml rebuilding registry/index.json.
+  const rawComponents = scanComponentsFromDisk(indexedComponents);
+  const rawTemplates = scanTemplatesFromDisk(indexedTemplates);
 
   const components = [];
   const registryItems = [];

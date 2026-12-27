@@ -37,26 +37,53 @@ function copyDirRecursive(srcDir, destDir) {
   return count;
 }
 
+function hasRegistryLayout(rootDir) {
+  const registryDir = path.join(rootDir, 'registry');
+  return (
+    fs.existsSync(path.join(registryDir, 'index.json')) ||
+    fs.existsSync(path.join(registryDir, 'components')) ||
+    fs.existsSync(path.join(registryDir, 'templates'))
+  );
+}
+
+function countSubdirs(dirPath) {
+  if (!fs.existsSync(dirPath)) return 0;
+  return fs.readdirSync(dirPath, { withFileTypes: true }).filter((d) => d.isDirectory()).length;
+}
+
+function countComponentDirs(componentsRoot) {
+  if (!fs.existsSync(componentsRoot)) return 0;
+  let total = 0;
+  for (const cat of fs.readdirSync(componentsRoot, { withFileTypes: true })) {
+    if (!cat.isDirectory()) continue;
+    total += countSubdirs(path.join(componentsRoot, cat.name));
+  }
+  return total;
+}
+
 function copyRegistryFromRoot(sourceRoot, label) {
   const sourceRegistry = path.join(sourceRoot, 'registry');
-  const indexPath = path.join(sourceRegistry, 'index.json');
-  if (!fs.existsSync(indexPath)) {
-    throw new Error(`${label}: expected ${indexPath} to exist.`);
+  if (!hasRegistryLayout(sourceRoot)) {
+    throw new Error(`${label}: expected registry/index.json, registry/components/, or registry/templates/ under ${sourceRegistry}.`);
   }
 
   let copied = 0;
-  fs.copyFileSync(indexPath, path.join(REGISTRY_OUT, 'index.json'));
-  copied += 1;
+  const indexPath = path.join(sourceRegistry, 'index.json');
+  if (fs.existsSync(indexPath)) {
+    fs.copyFileSync(indexPath, path.join(REGISTRY_OUT, 'index.json'));
+    copied += 1;
+  }
 
   for (const sub of ['components', 'templates', 'previews']) {
     copied += copyDirRecursive(path.join(sourceRegistry, sub), path.join(REGISTRY_OUT, sub));
   }
   copyDirRecursive(path.join(sourceRegistry, 'previews'), PREVIEWS_OUT);
 
-  const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  const compCount = countComponentDirs(path.join(REGISTRY_OUT, 'components'));
+  const tplCount = countSubdirs(path.join(REGISTRY_OUT, 'templates'));
   console.log(
     `[fetch-factory-registry] Synced from ${label}: ` +
-      `${index.components?.length ?? 0} components, ${index.templates?.length ?? 0} templates (${copied} files).`,
+      `${compCount} component folder(s), ${tplCount} template folder(s) (${copied} files).`,
   );
 }
 
@@ -82,18 +109,18 @@ async function fetchWithRetry(url, timeoutMs = 45_000, attempts = 3) {
 }
 
 function findExtractedRepoRoot(extractDir) {
-  if (fs.existsSync(path.join(extractDir, 'registry', 'index.json'))) {
+  if (hasRegistryLayout(extractDir)) {
     return extractDir;
   }
   for (const entry of fs.readdirSync(extractDir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       const candidate = path.join(extractDir, entry.name);
-      if (fs.existsSync(path.join(candidate, 'registry', 'index.json'))) {
+      if (hasRegistryLayout(candidate)) {
         return candidate;
       }
     }
   }
-  throw new Error(`Downloaded archive did not contain registry/index.json inside ${extractDir}`);
+  throw new Error(`Downloaded archive did not contain a valid registry/ directory inside ${extractDir}`);
 }
 
 async function syncFromTarball(tempDir) {
