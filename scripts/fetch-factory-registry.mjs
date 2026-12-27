@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const FACTORY_REPO = (process.env.FACTORY_REPO || 'siiyad/pixel-kit-factory').trim();
 const FACTORY_REF = (process.env.FACTORY_REF || 'main').trim();
@@ -9,19 +11,8 @@ const ROOT = process.cwd();
 const REGISTRY_OUT = path.join(ROOT, 'src', 'registry');
 const PREVIEWS_OUT = path.join(ROOT, 'public', 'factory-previews');
 
-const RAW_BASE = `https://raw.githubusercontent.com/${FACTORY_REPO}/${FACTORY_REF}`;
-const TREE_API = `https://api.github.com/repos/${FACTORY_REPO}/git/trees/${encodeURIComponent(FACTORY_REF)}?recursive=1`;
-
-function assertSafeRelPath(relPath) {
-  if (!relPath || typeof relPath !== 'string') {
-    throw new Error(`Invalid empty relative path`);
-  }
-  const normalized = path.posix.normalize(relPath.replace(/\\/g, '/'));
-  if (normalized.startsWith('/') || normalized.startsWith('..') || normalized.includes('/../')) {
-    throw new Error(`Unsafe relative path rejected: ${relPath}`);
-  }
-  return normalized;
-}
+const TARBALL_URL = `https://github.com/${FACTORY_REPO}/archive/refs/heads/${encodeURIComponent(FACTORY_REF)}.tar.gz`;
+const GIT_CLONE_URL = `https://github.com/${FACTORY_REPO}.git`;
 
 function resetDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -46,11 +37,11 @@ function copyDirRecursive(srcDir, destDir) {
   return count;
 }
 
-function syncFromLocal(localRoot) {
-  const localRegistry = path.join(localRoot, 'registry');
-  const indexPath = path.join(localRegistry, 'index.json');
+function copyRegistryFromRoot(sourceRoot, label) {
+  const sourceRegistry = path.join(sourceRoot, 'registry');
+  const indexPath = path.join(sourceRegistry, 'index.json');
   if (!fs.existsSync(indexPath)) {
-    throw new Error(`LOCAL_FACTORY_PATH set to "${localRoot}", but ${indexPath} does not exist.`);
+    throw new Error(`${label}: expected ${indexPath} to exist.`);
   }
 
   let copied = 0;
@@ -58,144 +49,93 @@ function syncFromLocal(localRoot) {
   copied += 1;
 
   for (const sub of ['components', 'templates', 'previews']) {
-    copied += copyDirRecursive(path.join(localRegistry, sub), path.join(REGISTRY_OUT, sub));
+    copied += copyDirRecursive(path.join(sourceRegistry, sub), path.join(REGISTRY_OUT, sub));
   }
-  copyDirRecursive(path.join(localRegistry, 'previews'), PREVIEWS_OUT);
+  copyDirRecursive(path.join(sourceRegistry, 'previews'), PREVIEWS_OUT);
 
   const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
   console.log(
-    `[fetch-factory-registry] Synced from LOCAL_FACTORY_PATH (${localRoot}): ` +
+    `[fetch-factory-registry] Synced from ${label}: ` +
       `${index.components?.length ?? 0} components, ${index.templates?.length ?? 0} templates (${copied} files).`,
   );
 }
 
-async function fetchWithRetry(url, timeoutMs = 20_000, attempts = 3) {
+async function fetchWithRetry(url, timeoutMs = 45_000, attempts = 3) {
   let lastErr;
   for (let i = 1; i <= attempts; i++) {
     try {
       const res = await fetch(url, {
         headers: { 'User-Agent': 'pixel-kit-ui-sync/1.0' },
+        redirect: 'follow',
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.ok) return res;
-      if (res.status === 404) return res;
       lastErr = new Error(`HTTP ${res.status} for ${url}`);
     } catch (err) {
       lastErr = err;
     }
     if (i < attempts) {
-      await new Promise((r) => setTimeout(r, i * 600));
+      await new Promise((r) => setTimeout(r, i * 800));
     }
   }
   throw lastErr;
 }
 
-async function listRemoteRegistryFiles(index) {
-  // Primary: public GitHub Trees API (single call, captures every file including sections/*.tsx)
-  try {
-    const res = await fetchWithRetry(TREE_API, 20_000, 2);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data?.tree)) {
-        return data.tree
-          .filter(
-            (node) =>
-              node.type === 'blob' &&
-              typeof node.path === 'string' &&
-              (node.path.startsWith('registry/components/') ||
-                node.path.startsWith('registry/templates/') ||
-                node.path.startsWith('registry/previews/')),
-          )
-          .map((node) => assertSafeRelPath(node.path));
+function findExtractedRepoRoot(extractDir) {
+  if (fs.existsSync(path.join(extractDir, 'registry', 'index.json'))) {
+    return extractDir;
+  }
+  for (const entry of fs.readdirSync(extractDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      const candidate = path.join(extractDir, entry.name);
+      if (fs.existsSync(path.join(candidate, 'registry', 'index.json'))) {
+        return candidate;
       }
-    } else {
-      console.warn(`[fetch-factory-registry] Trees API returned HTTP ${res.status}; falling back to index manifest paths.`);
-    }
-  } catch (err) {
-    console.warn(`[fetch-factory-registry] Trees API unavailable (${err.message}); falling back to index manifest paths.`);
-  }
-
-  // Fallback when unauthenticated GitHub REST rate limit is hit
-  const paths = new Set();
-  for (const comp of index.components || []) {
-    const folder = comp.folderName;
-    const cat = comp.category;
-    const base = `registry/components/${cat}/${folder}`;
-    paths.add(assertSafeRelPath(`${base}/meta.json`));
-    paths.add(assertSafeRelPath(`${base}/demo.tsx`));
-    if (comp.hasPrompt !== false) paths.add(assertSafeRelPath(`${base}/prompt.md`));
-    paths.add(assertSafeRelPath(`${base}/TS-TW/${folder}.tsx`));
-    paths.add(assertSafeRelPath(`${base}/JS-TW/${folder}.jsx`));
-    paths.add(assertSafeRelPath(`${base}/TS-CSS/${folder}.tsx`));
-    paths.add(assertSafeRelPath(`${base}/TS-CSS/${folder}.css`));
-    paths.add(assertSafeRelPath(`${base}/JS-CSS/${folder}.jsx`));
-    paths.add(assertSafeRelPath(`${base}/JS-CSS/${folder}.css`));
-    for (const preview of comp.previews || []) {
-      paths.add(assertSafeRelPath(preview));
     }
   }
-  for (const tpl of index.templates || []) {
-    const base = `registry/templates/${tpl.slug}`;
-    paths.add(assertSafeRelPath(`${base}/meta.json`));
-    paths.add(assertSafeRelPath(`${base}/TemplatePage.tsx`));
-    if (tpl.hasXray !== false) paths.add(assertSafeRelPath(`${base}/xray.json`));
-    if (tpl.hasPrompt !== false) paths.add(assertSafeRelPath(`${base}/prompt.md`));
-    for (const sec of tpl.sections || []) {
-      paths.add(assertSafeRelPath(`${base}/sections/${sec}.tsx`));
-    }
-    for (const preview of tpl.previews || []) {
-      paths.add(assertSafeRelPath(preview));
-    }
-  }
-  return [...paths];
+  throw new Error(`Downloaded archive did not contain registry/index.json inside ${extractDir}`);
 }
 
-async function downloadInBatches(relPaths, concurrency = 6) {
-  let downloaded = 0;
-  for (let i = 0; i < relPaths.length; i += concurrency) {
-    const batch = relPaths.slice(i, i + concurrency);
-    await Promise.all(
-      batch.map(async (relPath) => {
-        const safe = assertSafeRelPath(relPath);
-        const url = `${RAW_BASE}/${safe.split('/').map(encodeURIComponent).join('/')}`;
-        const res = await fetchWithRetry(url, 25_000, 3);
-        if (res.status === 404) {
-          console.warn(`[fetch-factory-registry] Missing optional file (404): ${safe}`);
-          return;
-        }
-        const buf = Buffer.from(await res.arrayBuffer());
-        const dest = path.join(REGISTRY_OUT, safe.replace(/^registry\//, ''));
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, buf);
+async function syncFromTarball(tempDir) {
+  const tarPath = path.join(tempDir, 'factory.tar.gz');
+  const extractDir = path.join(tempDir, 'extracted');
+  fs.mkdirSync(extractDir, { recursive: true });
 
-        if (safe.startsWith('registry/previews/')) {
-          const previewDest = path.join(PREVIEWS_OUT, safe.replace(/^registry\/previews\//, ''));
-          fs.mkdirSync(path.dirname(previewDest), { recursive: true });
-          fs.writeFileSync(previewDest, buf);
-        }
-        downloaded += 1;
-      }),
-    );
-  }
-  return downloaded;
+  console.log(`[fetch-factory-registry] Downloading tarball ${TARBALL_URL}...`);
+  const res = await fetchWithRetry(TARBALL_URL, 45_000, 3);
+  const buf = Buffer.from(await res.arrayBuffer());
+  fs.writeFileSync(tarPath, buf);
+
+  execFileSync('tar', ['-xzf', tarPath, '-C', extractDir], { stdio: 'inherit' });
+  const repoRoot = findExtractedRepoRoot(extractDir);
+  copyRegistryFromRoot(repoRoot, `tarball ${FACTORY_REPO}@${FACTORY_REF}`);
+}
+
+function syncFromGitClone(tempDir) {
+  const cloneDir = path.join(tempDir, 'repo');
+  console.log(`[fetch-factory-registry] Falling back to git clone --depth 1 ${GIT_CLONE_URL}...`);
+  execFileSync(
+    'git',
+    ['clone', '--depth', '1', '--branch', FACTORY_REF, '--single-branch', GIT_CLONE_URL, cloneDir],
+    { stdio: 'inherit' },
+  );
+  copyRegistryFromRoot(cloneDir, `git ${FACTORY_REPO}@${FACTORY_REF}`);
 }
 
 async function syncFromGitHub() {
-  const indexUrl = `${RAW_BASE}/registry/index.json`;
-  const indexRes = await fetchWithRetry(indexUrl, 20_000, 3);
-  if (!indexRes.ok) {
-    throw new Error(`Failed to fetch ${indexUrl} (HTTP ${indexRes.status})`);
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixel-kit-factory-'));
+  try {
+    try {
+      await syncFromTarball(tempDir);
+    } catch (tarErr) {
+      console.warn(
+        `[fetch-factory-registry] Tarball sync failed (${tarErr.message}); trying git clone --depth 1.`,
+      );
+      syncFromGitClone(tempDir);
+    }
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
-  const index = await indexRes.json();
-  fs.writeFileSync(path.join(REGISTRY_OUT, 'index.json'), JSON.stringify(index, null, 2) + '\n', 'utf8');
-
-  const files = await listRemoteRegistryFiles(index);
-  const downloaded = await downloadInBatches(files, 6);
-
-  console.log(
-    `[fetch-factory-registry] Synced from https://github.com/${FACTORY_REPO} (${FACTORY_REF}): ` +
-      `${index.components?.length ?? 0} components, ${index.templates?.length ?? 0} templates (${downloaded} files).`,
-  );
 }
 
 async function main() {
@@ -207,7 +147,7 @@ async function main() {
     if (!fs.existsSync(resolved)) {
       throw new Error(`LOCAL_FACTORY_PATH does not exist: ${resolved}`);
     }
-    syncFromLocal(resolved);
+    copyRegistryFromRoot(resolved, `LOCAL_FACTORY_PATH (${resolved})`);
     return;
   }
 

@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Input, InputClear, InputGroup } from '@ui-sdk/react/input';
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
-import { CATEGORIES, FACTORY_COMPONENTS } from '@/src/generated/catalog';
+import { CATEGORIES, FACTORY_COMPONENTS, type CategorySlug } from '@/src/generated/catalog';
+import ART from './art';
 
 const CATS = [{ slug: 'all', label: 'All' }, ...CATEGORIES];
 const SORTS = [
@@ -72,10 +73,11 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
       <div className="container">
         <header className="browse-head">
           <div className="browse-head-main">
+            <p className="eyebrow">Verified factory library</p>
             <h1>{cat === 'all' ? 'Components' : catLabel}</h1>
             <p className="section-sub">
               {catBlurb ??
-                'Verified animated React components synced from pixel-kit-factory. Open any specimen to tune live props and copy TS/JS + Tailwind/CSS source.'}
+                'Copy-paste animated React components synced from pixel-kit-factory. Open any specimen to tune live props, copy 4-variant source, or install via CLI.'}
             </p>
           </div>
           <dl className="browse-facts">
@@ -88,8 +90,8 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
               <dd>{CATEGORIES.length}</dd>
             </div>
             <div>
-              <dt>Variants</dt>
-              <dd>4 each</dd>
+              <dt>License</dt>
+              <dd>MIT</dd>
             </div>
           </dl>
         </header>
@@ -171,65 +173,65 @@ export default function Browse({ initialCategory = 'all' }: { initialCategory?: 
           </SegmentedControl>
         </div>
 
-        {visible.length > 0 ? (
+        {visible.length > 0 && (
           <div className="c-grid">
-            {visible.map((c) => {
-              const shot = c.previews[0];
-              return (
-                <article className="c-card" key={`${c.category}/${c.slug}`}>
-                  <div className="c-tile">
-                    {shot ? (
-                      <img
-                        src={shot}
-                        alt={`${c.displayName} verified preview`}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className="font-mono text-xs text-[#a6a198]">{c.displayName}</span>
-                    )}
-                  </div>
-                  <Link
-                    className="c-hit"
-                    href={c.href}
-                    aria-label={`${c.displayName} — ${c.categoryLabel}`}
-                  />
-                  <div className="c-foot" aria-hidden="true">
-                    <b>{c.displayName}</b>
-                    <span className="c-cat">{c.categoryLabel}</span>
-                    <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M4 12L12 4M6 4h6v6" />
-                    </svg>
-                  </div>
-                </article>
-              );
-            })}
+            {visible.map((c, i) => (
+              <article
+                className="c-card"
+                key={`${c.category}/${c.slug}`}
+                style={{ '--h': (i * 37) % 360 } as CSSProperties}
+              >
+                <div className="c-tile">
+                  {c.previews[0] ? (
+                    <img
+                      src={c.previews[0]}
+                      alt={`${c.displayName} verified preview`}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    ART[c.category as CategorySlug]
+                  )}
+                </div>
+                <Link
+                  className="c-hit"
+                  href={c.href}
+                  aria-label={`${c.displayName} — ${c.categoryLabel}`}
+                />
+                <div className="c-foot" aria-hidden="true">
+                  <b>{c.displayName}</b>
+                  <span className="c-cat">{c.categoryLabel}</span>
+                  <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 12L12 4M6 4h6v6" />
+                  </svg>
+                </div>
+              </article>
+            ))}
           </div>
-        ) : (
+        )}
+
+        {visible.length === 0 && (
           <div className="browse-empty">
+            <span className="empty-plate-dot" aria-hidden="true" />
             <p className="empty-title">
-              {total === 0
-                ? 'No verified components have been published yet.'
-                : q
-                  ? `Nothing matches “${q}”${cat === 'all' ? '' : ` in ${catLabel}`}.`
-                  : `No verified components in ${catLabel} yet.`}
+              {q
+                ? `Nothing matches “${q}”`
+                : `No components published in ${catLabel} yet.`}
             </p>
             <p className="empty-sub">
-              {total === 0
-                ? 'Approve a component Draft PR from pixel-kit-factory to populate this catalog.'
-                : 'Try another filter or return to all categories.'}
+              {q
+                ? 'Try a shorter search term or reset to browse all synced items.'
+                : 'Approved releases from pixel-kit-factory appear here automatically.'}
             </p>
-            {filtered && (
-              <button type="button" onClick={reset}>
-                Clear filters
-              </button>
-            )}
+            <button type="button" onClick={reset}>
+              {q ? 'Clear filters' : 'Show all components'}
+            </button>
           </div>
         )}
 
         <footer className="browse-foot">
-          <span>{total} verified components</span>
-          <a href="/r/registry.json">Registry JSON ↗</a>
+          <span>{total} {total === 1 ? 'component' : 'components'} · MIT</span>
+          <Link href="/docs/mcp">Connect via MCP ↗</Link>
         </footer>
       </div>
     </main>

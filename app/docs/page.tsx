@@ -64,8 +64,8 @@ export default function DocsIndexPage() {
                 </pre>
                 <p className="side-note">
                   Master manifest: <a href="/r/registry.json">/r/registry.json</a> · AI index:{' '}
-                  <a href="/llms.txt">/llms.txt</a> · Search:{' '}
-                  <a href="/search-index.json">/search-index.json</a>
+                  <a href="/llms.txt">/llms.txt</a> · Agent setup:{' '}
+                  <Link href="/docs/mcp">/docs/mcp</Link>
                 </p>
               </div>
             </div>

@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Copy, Download, ExternalLink, Monitor, Smartphone, Sparkles } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, FolderGit2, Monitor, Smartphone, Sparkles, Tablet } from 'lucide-react';
 import type { FactoryTemplate } from '@/src/generated/catalog';
 import { formatBytes } from '@/src/generated/catalog';
 import { codeHtml } from '@/app/lib/highlight';
 
 export default function TemplateDetailClient({ template }: { template: FactoryTemplate }) {
-  const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const factoryFolderUrl = `https://github.com/siiyad/pixel-kit-factory/tree/main/registry/templates/${template.folderName}`;
   const [selectedSectionId, setSelectedSectionId] = useState(template.sections[0]?.id ?? '');
   const [tab, setTab] = useState<'code' | 'prompt'>('code');
   const [copied, setCopied] = useState('');
@@ -43,6 +44,18 @@ export default function TemplateDetailClient({ template }: { template: FactoryTe
             </button>
             <button
               type="button"
+              onClick={() => setViewport('tablet')}
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-xs transition-colors ${
+                viewport === 'tablet'
+                  ? 'bg-[var(--white-btn)] text-[var(--white-btn-ink)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <Tablet className="h-3.5 w-3.5" />
+              Tablet
+            </button>
+            <button
+              type="button"
               onClick={() => setViewport('mobile')}
               className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-xs transition-colors ${
                 viewport === 'mobile'
@@ -55,7 +68,16 @@ export default function TemplateDetailClient({ template }: { template: FactoryTe
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={factoryFolderUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded border border-[var(--line-2)] px-2.5 py-1 font-mono text-xs text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+            >
+              <FolderGit2 className="h-3 w-3" />
+              Git folder
+            </a>
             <a
               href={template.previewHref}
               target="_blank"
@@ -79,8 +101,12 @@ export default function TemplateDetailClient({ template }: { template: FactoryTe
 
         <div className="flex justify-center bg-[#060010] p-0 sm:p-4">
           <div
-            className={`w-full overflow-hidden border-[var(--line)] bg-[#060010] transition-[max-width] duration-300 ${
-              viewport === 'mobile' ? 'max-w-[390px] sm:rounded border' : 'max-w-full'
+            className={`tpl-preview-frame-wrap ${
+              viewport === 'mobile'
+                ? 'max-w-[390px] sm:rounded border'
+                : viewport === 'tablet'
+                  ? 'max-w-[768px] sm:rounded border'
+                  : 'max-w-full'
             }`}
           >
             <iframe

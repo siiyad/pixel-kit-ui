@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Footer from '@/components/Footer';
+import ART from '@/components/art';
 import {
   CATEGORIES,
   getCategoryBySlug,
   getComponentsByCategory,
+  type CategorySlug,
 } from '@/src/generated/catalog';
 
 export const dynamicParams = false;
@@ -72,7 +74,7 @@ export default async function DocsCategoryPage({ params }: PageProps) {
                         loading="lazy"
                       />
                     ) : (
-                      <span className="font-mono text-xs text-[#a6a198]">{c.displayName}</span>
+                      ART[c.category as CategorySlug]
                     )}
                   </div>
                   <Link className="c-hit" href={c.href} aria-label={c.displayName} />

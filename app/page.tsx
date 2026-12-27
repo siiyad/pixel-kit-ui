@@ -1,16 +1,22 @@
 import Link from 'next/link';
+import type { CSSProperties, ReactNode } from 'react';
+import LandingFx from '@/components/LandingFx';
+import LandingStage, { HeroBackdrop, type StagePick } from '@/components/LandingStage';
 import Footer from '@/components/Footer';
-import ComponentLiveStage from '@/components/ComponentLiveStage';
+import ART from '@/components/art';
 import {
   CATEGORIES,
   FACTORY_COMPONENTS,
   FACTORY_TEMPLATES,
-  formatBytes,
+  SITE_URL,
   getComponentsByCategory,
+  type CategorySlug,
 } from '@/src/generated/catalog';
 
-const Arrow = () => (
-  <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true">
+const FACTORY_REPO = 'https://github.com/siiyad/pixel-kit-factory';
+
+const Arrow = ({ className = 'arrow' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
     <path d="M3 8h9M8.5 4l4 4-4 4" />
   </svg>
 );
@@ -21,103 +27,170 @@ const CornerArrow = () => (
   </svg>
 );
 
+const GitHubMark = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.35 4.68-4.58 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"
+    />
+  </svg>
+);
+
+const Head = ({ title, note, action }: { title: ReactNode; note?: ReactNode; action?: ReactNode }) => (
+  <div className="head reveal">
+    <div className="head-row">
+      <h2>{title}</h2>
+      {action ? <span className="head-action">{action}</span> : null}
+    </div>
+    {note ? <p className="head-note">{note}</p> : null}
+  </div>
+);
+
+const FAQS = [
+  [
+    'How does Pixel Kit stay verified?',
+    'Every component and template is synced directly from siiyad/pixel-kit-factory after static checks, Playwright runtime capture, and visual verification. Nothing unverified enters the public registry.',
+  ],
+  [
+    'What are the four flavours?',
+    'Every component ships in TypeScript or JavaScript, styled with Tailwind CSS or standalone CSS stylesheets: TS-TW, JS-TW, TS-CSS, and JS-CSS. Pick yours on any component page to copy or download directly.',
+  ],
+  [
+    'Can I connect my AI agent via MCP?',
+    'Yes. Visit /docs/mcp to copy the ready-made components.json and shadcn MCP server config for Antigravity, Cursor, Claude Code, VS Code, or Windsurf — zero access to private repositories needed.',
+  ],
+  [
+    'Can I install without adding a runtime wrapper package?',
+    'Yes. Use shadcn CLI, jsrepo CLI, or direct curl from raw.githubusercontent.com/siiyad/pixel-kit-factory. The source code lands directly inside your own repository under the MIT license.',
+  ],
+  [
+    'Why do some categories show zero items right now?',
+    'Pixel Kit strictly publishes verified factory releases rather than dummy placeholder cards. As new Draft PRs are approved and merged in pixel-kit-factory, those shelves populate automatically on the next deploy.',
+  ],
+];
+
 export default function Home() {
-  const featured = FACTORY_COMPONENTS[0];
-  const installExample = featured
-    ? `npx shadcn@latest add @pixel-kit/${featured.folderName}-TS-TW`
-    : 'npx shadcn@latest add @pixel-kit/<Component>-TS-TW';
+  const totalComponents = FACTORY_COMPONENTS.length;
+  const totalTemplates = FACTORY_TEMPLATES.length;
+  const heroShader =
+    FACTORY_COMPONENTS.find((c) => c.slug === 'aurora-caustics')?.slug ??
+    FACTORY_COMPONENTS.find((c) => c.category === 'backgrounds')?.slug;
+
+  const primaryComponent = FACTORY_COMPONENTS[0];
+  const installCmd = primaryComponent
+    ? `npx shadcn@latest add ${SITE_URL}/r/${primaryComponent.folderName}-TS-TW.json`
+    : `npx shadcn@latest add ${SITE_URL}/r/registry.json`;
+
+  const stagePicks: StagePick[] = [
+    ...FACTORY_COMPONENTS.slice(0, 3).map((c) => ({
+      id: `comp-${c.slug}`,
+      slug: c.slug,
+      name: c.displayName,
+      category: c.categoryLabel,
+      categorySlug: c.category,
+      href: c.href,
+      tech: c.dependencies.length ? `${c.dependencies[0]} · live` : 'React 19 · live',
+      kind: 'component' as const,
+      bleed: c.category === 'backgrounds',
+    })),
+    ...FACTORY_TEMPLATES.slice(0, 1).map((t) => ({
+      id: `tpl-${t.slug}`,
+      slug: t.slug,
+      name: t.displayName,
+      category: 'Template',
+      href: t.href,
+      tech: `${t.sectionNames.length} sections`,
+      kind: 'template' as const,
+      previewSrc: t.previews[0],
+    })),
+    {
+      id: 'canvas-contours',
+      slug: 'topo-contours',
+      name: 'Topo Contours',
+      category: 'Canvas Stage',
+      href: '/components',
+      tech: '60fps fallback',
+      kind: 'canvas',
+      bleed: true,
+    },
+  ];
+
+  const shelfItems = FACTORY_COMPONENTS.slice(0, 8);
 
   return (
-    <main>
+    <main className="home">
+      {/* ============ HERO ============ */}
       <section className="hero">
+        <HeroBackdrop shaderSlug={heroShader} />
         <div className="container">
           <div className="mast">
-            <span className="mast-brand">Pixel Kit Registry</span>
-            <span className="mast-mid">React 19 · TypeScript · Tailwind</span>
+            <span className="mast-brand">Verified specimen archive</span>
+            <span className="mast-mid">React 19 · Next 16 · WebGL2</span>
             <span>
-              {FACTORY_COMPONENTS.length} {FACTORY_COMPONENTS.length === 1 ? 'part' : 'parts'} ·{' '}
-              {FACTORY_TEMPLATES.length} {FACTORY_TEMPLATES.length === 1 ? 'template' : 'templates'}
+              {totalComponents} {totalComponents === 1 ? 'part' : 'parts'} · {totalTemplates}{' '}
+              {totalTemplates === 1 ? 'template' : 'templates'} · MIT
             </span>
           </div>
 
           <div className="hero-grid">
-            <div>
+            <div className="hero-copy">
               <h1 className="display">
-                Verified parts
+                Animated parts
                 <br />
                 for the <em>web.</em>
               </h1>
               <p className="hero-sub">
-                Production-verified animated React components and full-page starter templates synced
-                directly from <code>siiyad/pixel-kit-factory</code>. Every component ships in four
-                variants with live prop controls and shadcn registry JSON endpoints.
+                Verified React components, WebGL2 shaders, and full-page starter templates synced
+                from pixel-kit-factory. Tune every live prop in the browser, copy 4-variant source,
+                or wire your IDE over MCP.
               </p>
               <div className="lede-actions">
                 <Link className="btn" href="/components">
                   Browse components <Arrow />
                 </Link>
-                <Link className="link-u" href="/templates">
-                  View templates <CornerArrow />
+                <Link className="link-u" href="/docs/mcp">
+                  MCP Setup <span aria-hidden="true">↗</span>
                 </Link>
+                <a className="link-u" href={FACTORY_REPO} target="_blank" rel="noreferrer">
+                  <GitHubMark /> Factory <span aria-hidden="true">↗</span>
+                </a>
               </div>
-              <div className="mt-8 border-t border-[var(--line)] pt-3 font-mono text-xs text-[var(--muted)]">
-                <span className="mr-3 uppercase tracking-widest text-[var(--muted-2)]">Install</span>
-                <code className="text-[var(--ink)]">{installExample}</code>
-              </div>
+              <p className="install-line">
+                <span className="install-label">Install</span>
+                <code className="term-cmd" data-cmd={installCmd} />
+                <button
+                  className="copy-mini"
+                  type="button"
+                  data-copy={installCmd}
+                  aria-label="Copy install command"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15V6a1 1 0 0 1 1-1h9" />
+                  </svg>
+                </button>
+              </p>
             </div>
 
-            {featured ? (
-              <figure className="stage-fig">
-                <div className="stage-plate">
-                  <span className="stage-live">Live</span>
-                  <ComponentLiveStage
-                    slug={featured.slug}
-                    displayName={featured.displayName}
-                    propsSchema={featured.propsSchema}
-                    fallbackPreview={featured.previews[0]}
-                    bare
-                    bleed={featured.category === 'backgrounds'}
-                  />
-                </div>
-                <figcaption className="stage-cap">
-                  <span className="stage-name">{featured.displayName}</span>
-                  <span className="stage-meta">
-                    {featured.categoryLabel} · {featured.license}
-                  </span>
-                  <Link className="link-u stage-open" href={featured.href}>
-                    Open <CornerArrow />
-                  </Link>
-                </figcaption>
-              </figure>
-            ) : (
-              <div className="stage-plate flex flex-col items-center justify-center p-8 text-center">
-                <p className="text-sm font-medium text-[#f6f3ec]">Awaiting first published component</p>
-                <p className="mt-2 max-w-xs text-xs text-[#a6a198]">
-                  Approved Draft PRs from pixel-kit-factory automatically populate this stage on the
-                  next build.
-                </p>
-              </div>
-            )}
+            <LandingStage picks={stagePicks} />
           </div>
         </div>
       </section>
 
+      {/* ============ CATEGORY INDEX ============ */}
       <section className="section">
         <div className="container">
-          <div className="head">
-            <div className="head-row">
-              <h2>Categories</h2>
-              <Link className="link-u" href="/docs">
-                Full docs <Arrow />
+          <Head
+            title="Five shelves, one registry."
+            note="Backgrounds, kinetic text, motion wrappers, interface primitives and micro interactions. Empty shelves stay honest until verified factory PRs merge."
+            action={
+              <Link className="link-u" href="/components">
+                All {totalComponents} {totalComponents === 1 ? 'component' : 'components'} <Arrow />
               </Link>
-            </div>
-            <p className="head-note">
-              Each shelf tracks verified entries from the factory registry. Categories with zero
-              items stay clean and ready for future merges.
-            </p>
-          </div>
+            }
+          />
 
-          <ol className="index-rows">
+          <ol className="index-rows reveal">
             {CATEGORIES.map((cat, i) => {
               const count = getComponentsByCategory(cat.slug).length;
               return (
@@ -126,8 +199,8 @@ export default function Home() {
                     <span className="ir-no">{String(i + 1).padStart(2, '0')}</span>
                     <span className="ir-name">{cat.label}</span>
                     <span className="ir-blurb">{cat.blurb}</span>
-                    <span className="ir-count">
-                      {count} {count === 1 ? 'item' : 'items'}
+                    <span className={`ir-count${count === 0 ? ' ir-count-zero' : ''}`}>
+                      {count} {count === 1 ? 'part' : 'parts'}
                     </span>
                     <CornerArrow />
                   </Link>
@@ -138,120 +211,192 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ============ LIVE SHELF ============ */}
       <section className="section">
         <div className="container">
-          <div className="head">
-            <div className="head-row">
-              <h2>Verified Components</h2>
+          <Head
+            title="Verified off the shelf."
+            note="Every plate below comes straight from the synced factory registry with 4-variant source, Playwright previews, and AI blueprints."
+            action={
               <Link className="link-u" href="/components">
-                All components <Arrow />
+                Browse components <Arrow />
               </Link>
-            </div>
-          </div>
+            }
+          />
 
-          {FACTORY_COMPONENTS.length > 0 ? (
-            <div className="c-grid">
-              {FACTORY_COMPONENTS.map((c) => (
-                <article className="c-card" key={c.slug}>
-                  <div className="c-tile">
-                    {c.previews[0] ? (
-                      <img
-                        src={c.previews[0]}
-                        alt={`${c.displayName} verified preview`}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className="font-mono text-xs text-[#a6a198]">{c.displayName}</span>
-                    )}
-                  </div>
-                  <Link className="c-hit" href={c.href} aria-label={`${c.displayName} — ${c.categoryLabel}`} />
-                  <div className="c-foot" aria-hidden="true">
-                    <b>{c.displayName}</b>
-                    <span className="c-cat">{c.categoryLabel}</span>
-                    <CornerArrow />
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="browse-empty">
-              <p className="empty-title">No components published yet</p>
-              <p className="empty-sub">Merge a component PR from pixel-kit-factory to see it here.</p>
-            </div>
-          )}
+          <div className="c-grid shelf-grid">
+            {shelfItems.map((c) => (
+              <article
+                className="c-card reveal"
+                key={`${c.category}/${c.slug}`}
+                style={{ '--h': (c.displayName.length * 37) % 360 } as CSSProperties}
+              >
+                <div className="c-tile">
+                  {c.previews[0] ? (
+                    <img
+                      src={c.previews[0]}
+                      alt={`${c.displayName} verified preview`}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    ART[c.category as CategorySlug]
+                  )}
+                </div>
+                <Link
+                  className="c-hit"
+                  href={c.href}
+                  aria-label={`${c.displayName} — ${c.categoryLabel}`}
+                />
+                <div className="c-foot" aria-hidden="true">
+                  <b>{c.displayName}</b>
+                  <span className="c-cat">{c.categoryLabel}</span>
+                  <CornerArrow />
+                </div>
+              </article>
+            ))}
+
+            {FACTORY_TEMPLATES.map((t) => (
+              <article
+                className="c-card reveal"
+                key={`tpl/${t.slug}`}
+                style={{ '--h': 195 } as CSSProperties}
+              >
+                <div className="c-tile">
+                  {t.previews[0] ? (
+                    <img
+                      src={t.previews[0]}
+                      alt={`${t.displayName} desktop preview`}
+                      className="h-full w-full object-cover object-top"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="font-mono text-xs text-[#a6a198]">{t.displayName}</span>
+                  )}
+                </div>
+                <Link
+                  className="c-hit"
+                  href={t.href}
+                  aria-label={`${t.displayName} — Template`}
+                />
+                <div className="c-foot" aria-hidden="true">
+                  <b>{t.displayName}</b>
+                  <span className="c-cat">Template · ZIP</span>
+                  <CornerArrow />
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
+      {/* ============ INSTALL & MCP ============ */}
       <section className="section">
         <div className="container">
-          <div className="head">
-            <div className="head-row">
-              <h2>Starter Templates</h2>
-              <Link className="link-u" href="/templates">
-                All templates <Arrow />
-              </Link>
+          <div className="split">
+            <div className="split-copy">
+              <Head
+                title="One command, and the file is yours."
+                note="Pull directly from the public Pixel Kit JSON registry with shadcn, jsrepo, curl, or your AI coding agent via MCP. No wrapper package and no private repo credentials required."
+              />
+              <dl className="facts-list">
+                <div>
+                  <dt>Components</dt>
+                  <dd>{totalComponents} verified</dd>
+                </div>
+                <div>
+                  <dt>Templates</dt>
+                  <dd>{totalTemplates} starter ZIP</dd>
+                </div>
+                <div>
+                  <dt>Flavours</dt>
+                  <dd>TS-TW · JS-TW · TS-CSS · JS-CSS</dd>
+                </div>
+                <div>
+                  <dt>CLI / Agents</dt>
+                  <dd>shadcn · jsrepo · MCP</dd>
+                </div>
+                <div>
+                  <dt>Licence</dt>
+                  <dd>MIT</dd>
+                </div>
+              </dl>
+              <div className="mt-6 flex flex-wrap items-center gap-5">
+                <Link className="link-u" href="/docs/mcp">
+                  Connect MCP Server <span aria-hidden="true">↗</span>
+                </Link>
+                <a className="link-u" href="/llms.txt">
+                  llms.txt <span aria-hidden="true">↗</span>
+                </a>
+              </div>
             </div>
-            <p className="head-note">
-              Full-page modular websites built from verified registry components with downloadable
-              standalone Vite starter archives.
-            </p>
-          </div>
 
-          {FACTORY_TEMPLATES.length > 0 ? (
-            <div className="grid gap-5 md:grid-cols-2">
-              {FACTORY_TEMPLATES.map((t) => (
-                <article
-                  key={t.slug}
-                  className="group overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--panel)] transition-colors hover:border-[var(--line-2)]"
+            <div className="term reveal">
+              <div className="term-bar">
+                <span>Terminal · shadcn CLI</span>
+                <button
+                  className="copy-mini"
+                  type="button"
+                  data-copy={installCmd}
+                  aria-label="Copy install command"
                 >
-                  <Link href={t.href} className="block aspect-video overflow-hidden bg-[#060010]">
-                    {t.previews[0] ? (
-                      <img
-                        src={t.previews[0]}
-                        alt={`${t.displayName} desktop preview`}
-                        className="h-full w-full object-cover object-top transition-opacity group-hover:opacity-90"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center font-mono text-xs text-[#a6a198]">
-                        {t.displayName}
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex items-start justify-between gap-4 border-t border-[var(--line)] p-5">
-                    <div className="min-w-0">
-                      <Link href={t.href} className="text-base font-semibold tracking-tight hover:text-[var(--accent-ink)]">
-                        {t.displayName}
-                      </Link>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">
-                        {t.description}
-                      </p>
-                      <p className="mt-2 font-mono text-[10px] text-[var(--muted-2)]">
-                        {t.sectionNames.length} sections · {t.license}
-                        {t.zipSizeBytes > 0 ? ` · ZIP ${formatBytes(t.zipSizeBytes)}` : ''}
-                      </p>
-                    </div>
-                    <Link
-                      href={t.href}
-                      className="shrink-0 rounded border border-[var(--line-2)] px-3 py-1.5 font-mono text-[11px] hover:border-[var(--ink)]"
-                    >
-                      Inspect
-                    </Link>
-                  </div>
-                </article>
-              ))}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15V6a1 1 0 0 1 1-1h9" />
+                  </svg>
+                </button>
+              </div>
+              <pre className="term-body">
+                <span className="t-p">$</span> {installCmd}
+                {'\n'}
+                <span className="t-ok">ok</span> Checking registry @pixel-kit{'\n'}
+                <span className="t-ok">ok</span> Created 1 file{'\n'}
+                {primaryComponent
+                  ? `     components/${primaryComponent.folderName}/${primaryComponent.folderName}.tsx`
+                  : '     components/'}
+              </pre>
             </div>
-          ) : (
-            <div className="browse-empty">
-              <p className="empty-title">No templates published yet</p>
-              <p className="empty-sub">Approve a template PR from pixel-kit-factory to populate this shelf.</p>
-            </div>
-          )}
+          </div>
         </div>
       </section>
 
-      <Footer />
+      {/* ============ FACTORY & OPEN REGISTRY STRIP ============ */}
+      <section className="upstream">
+        <div className="container up-in">
+          <p>
+            <b>Synced from pixel-kit-factory.</b> Public MIT component registry with CORS-enabled{' '}
+            <a href="/r/registry.json">/r/registry.json</a>, machine-readable{' '}
+            <a href="/llms.txt">/llms.txt</a>, and ready-to-paste configs for{' '}
+            <Link href="/docs/mcp">Antigravity, Cursor, Claude Code &amp; VS Code</Link>.
+          </p>
+          <a className="link-u" href={FACTORY_REPO} target="_blank" rel="noreferrer">
+            Factory Repo <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+
+      {/* ============ FAQ ============ */}
+      <section className="section">
+        <div className="container">
+          <div className="faq-split">
+            <Head
+              title="Questions, answered."
+              note="How the verified factory registry works, the four code flavours, CLI installation, and external MCP connections."
+            />
+            <div className="faq reveal">
+              {FAQS.map(([q, a]) => (
+                <details key={q}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <Footer showCta />
+      <LandingFx />
     </main>
   );
 }
